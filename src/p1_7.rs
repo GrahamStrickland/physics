@@ -11,7 +11,7 @@ pub fn p1_7() {
     let mut t2: f64 = 0.0; // second approximation to t
     let d2xs: [&dyn Fn([f64; 2], [f64; 2], f64) -> f64; 2] = [
         &|x1s, xs, _t| (xs[0] * x1s[1] * x1s[1] - g * (1.0 - xs[1].cos())) / 2.0, // dr^2 / dt^2
-        &|x1s, xs, _t| (-2.0 * x1s[0] * x1s[0] - g * xs[1].sin()) / xs[0],        // dtheta^2 / dt^2
+        &|x1s, xs, _t| (-2.0 * x1s[0] * x1s[1] - g * xs[1].sin()) / xs[0],        // dtheta^2 / dt^2
     ];
     let x1s = [0.0, 0.0]; // initial velocitires -- r (m/s) and dtheta / dt (radians/s)
     let xs = [1.0, std::f64::consts::PI / 18.0]; // initial radius r (m) and angle theta (radians)
