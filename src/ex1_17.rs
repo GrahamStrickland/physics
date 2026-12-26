@@ -19,7 +19,7 @@ pub fn ex1_17() {
     print_heading(String::from("Exercise 1.17"));
 
     loop {
-        eps *= 0.1;
+        eps *= 0.5;
         t1 = t2;
         let res = euler_2d_ivp(d2thetas, theta1s, thetas, cond, eps);
         t2 = res.1;

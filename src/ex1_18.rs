@@ -17,7 +17,7 @@ where
     let mut eps = 0.1; // small time interval
 
     loop {
-        eps *= 0.1;
+        eps *= 0.5;
         x1 = x;
         let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
         x = res.0[0];
