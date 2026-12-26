@@ -12,18 +12,16 @@ where
     F: Fn([f64; 1], [f64; 1], f64) -> f64 + Copy,
     P: Fn([f64; 1], [f64; 1], f64) -> bool + Copy,
 {
-    let mut t1; // first approximation to t
-    let mut t2: f64 = 0.0; // second approximation to t
+    let mut x: f64 = 0.0; // distance travelled (m)
+    let mut x1; // previous approximation to x
     let mut eps = 0.1; // small time interval
-    let mut x; // distance travelled (m)
 
     loop {
         eps *= 0.1;
-        t1 = t2;
+        x1 = x;
         let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
         x = res.0[0];
-        t2 = res.1;
-        if (t2 - t1).abs() / t2.abs() <= err {
+        if (x - x1).abs() / x.abs() <= err {
             break;
         }
     }
