@@ -24,7 +24,7 @@ pub fn ex1_17() {
         t2 = res.1;
         eps *= 0.1;
 
-        if (t2 - t1).abs() / (t2).abs() > err {
+        if (t2 - t1).abs() / (t2).abs() <= err {
             break;
         }
     }
