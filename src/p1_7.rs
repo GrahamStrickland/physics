@@ -20,10 +20,10 @@ pub fn p1_7() {
     print_heading(String::from("Problem 1.7"));
 
     loop {
+        eps *= 0.1;
         t1 = t2;
         let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
         t2 = res.1;
-        eps *= 0.1;
         if (t2 - t1).abs() / t2.abs() <= err {
             break;
         }

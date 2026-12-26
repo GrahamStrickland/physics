@@ -18,11 +18,11 @@ where
     let mut x; // distance travelled (m)
 
     loop {
+        eps *= 0.1;
         t1 = t2;
         let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
         x = res.0[0];
         t2 = res.1;
-        eps *= 0.1;
         if (t2 - t1).abs() / t2.abs() <= err {
             break;
         }
