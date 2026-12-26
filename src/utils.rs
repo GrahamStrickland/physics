@@ -1,4 +1,4 @@
-pub fn print_heading(heading: String) {
+pub fn print_heading(heading: &str) {
     let border = "=".repeat(heading.len() + 1);
-    println!("{}\n{}:\n{}", border, heading, border);
+    println!("{border}\n{heading}:\n{border}");
 }

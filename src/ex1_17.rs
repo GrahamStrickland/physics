@@ -1,36 +1,47 @@
-use super::euler::euler_2d_ivp;
-use super::utils::print_heading;
+use std::f64::consts::FRAC_PI_2;
+
+use crate::euler::{State, converge, euler_until};
+use crate::utils::print_heading;
+
+const G: f64 = 9.8; // gravitational acceleration (m/s^2)
+const L: f64 = 1.0; // length of pendulum (m)
+
+/// Time (s) for a pendulum released from horizontal to reach vertical, and the step used.
+fn time_to_vertical(rel_tol: f64) -> Option<(f64, f64)> {
+    let accel = |&[theta]: &[f64; 1], _: &[f64; 1], _t: f64| [-G * theta.sin() / L];
+    let start = State {
+        t: 0.0,
+        x: [FRAC_PI_2],
+        v: [0.0],
+    };
+
+    converge(0.1, rel_tol, |eps| {
+        euler_until(accel, start, |s| s.x[0], 1_000.0, eps)
+    })
+}
 
 pub fn ex1_17() {
-    let g = 9.8; // Earth's gravitational constant (m/s^2)
-    let l = 1.0; // length of pendulum (m)
-    let theta_target = 0.0; // target angle (radians)
-    let err = 0.001; // acceptable relative error
+    print_heading("Exercise 1.17");
 
-    let mut eps = 0.1; // small time interval
-    let mut t1: f64; // first approximation to t
-    let mut t2: f64 = 0.0; // second approximation to t
-    let d2thetas =
-        [|_theta1s: [f64; 1], thetas: [f64; 1], _t: f64| -> f64 { -g * thetas[0].sin() / l }];
-    let theta1s = [0.0];
-    let thetas = [std::f64::consts::PI / 2.0];
-    let cond = |_theta1s: [f64; 1], thetas: [f64; 1], _t: f64| -> bool { thetas[0] > theta_target };
-
-    print_heading(String::from("Exercise 1.17"));
-
-    loop {
-        eps *= 0.5;
-        t1 = t2;
-        let res = euler_2d_ivp(d2thetas, theta1s, thetas, cond, eps);
-        t2 = res.1;
-
-        if (t2 - t1).abs() / (t2).abs() <= err {
-            break;
+    match time_to_vertical(1e-3) {
+        Some((t, eps)) => {
+            println!(
+                "Time taken for pendulum to reach vertical at 0 radians: {t:.6} s, epsilon = {eps} s"
+            )
         }
+        None => println!("Vertical not reached"),
     }
+}
 
-    println!(
-        "Time taken for pendulum to reach vertical at {} radians: {} s, epsilon = {} s",
-        theta_target, t2, eps
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_elliptic_integral() {
+        // t = sqrt(L / G) * K(k = 1 / sqrt(2))
+        let exact = (L / G).sqrt() * 1.854_074_677_301_372;
+        let (t, _) = time_to_vertical(1e-5).unwrap();
+        assert!((t - exact).abs() < 2e-5 * exact, "{t} vs {exact}");
+    }
 }

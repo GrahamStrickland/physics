@@ -1,44 +1,92 @@
-use num_traits::Zero;
+/// State of a second-order system with `D` degrees of freedom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct State<const D: usize> {
+    pub t: f64,
+    pub x: [f64; D],
+    pub v: [f64; D],
+}
 
-/// Euler's method for solution of second order IVPs with templated
-/// dimension `D` and value type `T`.
-///
-/// # Arguments
-///
-/// * `d2xs` - Array of functions f(dx/dt, x, t) for d^2x / dt^2 in each
-/// dimension, passed `x1s`, `xs`, and `t` as arguments.
-/// * `x1s` - Array of initial velocities dx / dt in each dimension.
-/// * `xs` - Array  of initial positions x in each dimension.
-/// * `cond` - Stopping condition, passed `x1s`, `xs`, and `t` as arguments.
-/// * `eps` - Small time interval to be used in approximation.
-///
-/// # Returns
-///
-/// `std::pair` containing an array of approximations to x in the
-/// first position and the final time in the second.
-pub fn euler_2d_ivp<F, const D: usize, P, T>(
-    d2xs: [F; D],
-    mut x1s: [T; D],
-    mut xs: [T; D],
-    cond: P,
-    eps: T,
-) -> ([T; D], T)
-where
-    T: Zero + std::ops::AddAssign + std::ops::Mul<Output = T> + std::marker::Copy,
-    F: Fn([T; D], [T; D], T) -> T,
-    P: Fn([T; D], [T; D], T) -> bool,
-{
-    let mut x2s: [T; D] = [T::zero(); D];
-    let mut t = T::zero();
-
-    while cond(x1s, xs, t) {
-        for i in 0..D {
-            x2s[i] = d2xs[i](x1s, xs, t);
-            xs[i] = xs[i] + eps * x1s[i];
-            x1s[i] = x1s[i] + eps * x2s[i];
+impl<const D: usize> State<D> {
+    /// Advances x'' = accel(x, v, t) by one step of Euler's method. Every
+    /// derivative is evaluated at the start of the step.
+    fn euler_step<F>(&self, accel: &F, eps: f64) -> Self
+    where
+        F: Fn(&[f64; D], &[f64; D], f64) -> [f64; D],
+    {
+        let a = accel(&self.x, &self.v, self.t);
+        Self {
+            t: self.t + eps,
+            x: std::array::from_fn(|i| self.x[i] + eps * self.v[i]),
+            v: std::array::from_fn(|i| self.v[i] + eps * a[i]),
         }
-        t += eps;
     }
+}
 
-    (xs, t)
+/// Integrates from `start` to `t_end` in equal steps no larger than `eps`.
+pub fn euler_to_time<const D: usize, F>(accel: F, start: State<D>, t_end: f64, eps: f64) -> State<D>
+where
+    F: Fn(&[f64; D], &[f64; D], f64) -> [f64; D],
+{
+    let span = t_end - start.t;
+    let steps = (span / eps).ceil() as u64;
+    let eps = span / steps as f64;
+
+    let mut s = start;
+    for n in 1..=steps {
+        s = s.euler_step(&accel, eps);
+        s.t = start.t + n as f64 * eps; // avoids accumulating rounding error
+    }
+    s
+}
+
+/// Integrates until `event` falls to zero and returns the time of the crossing,
+/// or `None` if there is none before `t_max`. The crossing is interpolated
+/// linearly within the last step, which is exact for Euler's method when
+/// `event` is linear in `x`.
+pub fn euler_until<const D: usize, F, E>(
+    accel: F,
+    start: State<D>,
+    event: E,
+    t_max: f64,
+    eps: f64,
+) -> Option<f64>
+where
+    F: Fn(&[f64; D], &[f64; D], f64) -> [f64; D],
+    E: Fn(&State<D>) -> f64,
+{
+    let mut s = start;
+    let mut before = event(&s);
+    while s.t < t_max {
+        let next = s.euler_step(&accel, eps);
+        let after = event(&next);
+        if after <= 0.0 {
+            return Some(s.t + eps * before / (before - after));
+        }
+        (s, before) = (next, after);
+    }
+    None
+}
+
+/// Halves the step, starting from `eps`, until two successive results of `solve`
+/// agree to within `rel_tol`. Returns the result and the step that produced it.
+///
+/// Euler's method is first order, so halving the step halves the error and the
+/// last change is itself an estimate of the remaining error.
+pub fn converge(
+    mut eps: f64,
+    rel_tol: f64,
+    mut solve: impl FnMut(f64) -> Option<f64>,
+) -> Option<(f64, f64)> {
+    const MAX_HALVINGS: u32 = 25;
+
+    let mut prev = solve(eps)?;
+    for _ in 0..MAX_HALVINGS {
+        eps *= 0.5;
+        let next = solve(eps)?;
+        if (next - prev).abs() <= rel_tol * next.abs() {
+            return Some((next, eps));
+        }
+        prev = next;
+    }
+    None
 }

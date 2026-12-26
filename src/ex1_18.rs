@@ -1,103 +1,61 @@
-use super::euler::euler_2d_ivp;
-use super::utils::print_heading;
+use crate::euler::{State, converge, euler_to_time};
+use crate::utils::print_heading;
 
-fn distance_travelled<F, P>(
-    d2xs: [F; 1],
-    x1s: [f64; 1],
-    xs: [f64; 1],
-    cond: P,
-    err: f64,
-) -> (f64, f64)
-where
-    F: Fn([f64; 1], [f64; 1], f64) -> f64 + Copy,
-    P: Fn([f64; 1], [f64; 1], f64) -> bool + Copy,
-{
-    let mut x: f64 = 0.0; // distance travelled (m)
-    let mut x1; // previous approximation to x
-    let mut eps = 0.1; // small time interval
+const A: f64 = 1.0; // drag coefficient (s^-1 for linear drag, m^-1 for quadratic)
+const V0: f64 = 2.0; // initial speed (m/s)
 
-    loop {
-        eps *= 0.5;
-        x1 = x;
-        let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
-        x = res.0[0];
-        if (x - x1).abs() / x.abs() <= err {
-            break;
-        }
-    }
-
-    (x, eps)
+/// Distance (m) travelled in `t_end` seconds under `drag(v)`, and the step used.
+fn distance_travelled(drag: impl Fn(f64) -> f64, t_end: f64, rel_tol: f64) -> Option<(f64, f64)> {
+    let start = State {
+        t: 0.0,
+        x: [0.0],
+        v: [V0],
+    };
+    converge(0.1, rel_tol, |eps| {
+        Some(euler_to_time(|_, &[v]: &[f64; 1], _| [drag(v)], start, t_end, eps).x[0])
+    })
 }
 
-fn print_distance_travelled<F, P>(
-    t_target: f64,
-    d2xs: [F; 1],
-    x1s: [f64; 1],
-    xs: [f64; 1],
-    cond: P,
-    err: f64,
-) where
-    F: Fn([f64; 1], [f64; 1], f64) -> f64 + Copy,
-    P: Fn([f64; 1], [f64; 1], f64) -> bool + Copy,
-{
-    let (x, eps) = distance_travelled(d2xs, x1s, xs, cond, err);
-
-    print!(
-        "Distance travelled by mass in {} s: {} m, epsilon = {} s\n",
-        t_target, x, eps
-    );
+fn print_distances(drag: impl Fn(f64) -> f64, times: &[f64]) {
+    for &t in times {
+        match distance_travelled(&drag, t, 1e-3) {
+            Some((x, eps)) => {
+                println!("Distance travelled by mass in {t} s: {x:.6} m, epsilon = {eps} s")
+            }
+            None => println!("Distance travelled by mass in {t} s: did not converge"),
+        }
+    }
 }
 
 pub fn ex1_18() {
-    let a = 1.0; // s^-1
-    let err = 0.001;
+    print_heading("Exercise 1.18");
 
-    let mut t_target = 1.0; // target time (s)
-    let d2xs = [|x1s: [f64; 1], _xs: [f64; 1], _t: f64| -> f64 { -a * x1s[0] }];
-    let x1s = [2.0];
-    let xs = [0.0];
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
+    println!("d^2x/dt^2 = -{A}dx/dt:");
+    print_distances(|v| -A * v, &[1.0, 10.0, 100.0]);
 
-    print_heading(String::from("Exercise 1.18"));
+    println!("d^2x/dt^2 = -{A}(dx/dt)^2:");
+    print_distances(|v| -A * v * v, &[1.0, 10.0, 1e2, 1e3, 1e4, 1e5, 1e6]);
+}
 
-    print!("d^2x/dt^2 = -{}dx/dt:\n", a);
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    t_target = 10.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
+    #[test]
+    fn linear_drag_matches_closed_form() {
+        for t in [1.0, 10.0, 100.0] {
+            let exact = V0 / A * (1.0 - (-A * t).exp());
+            let (x, _) = distance_travelled(|v| -A * v, t, 1e-5).unwrap();
+            assert!((x - exact).abs() < 2e-5 * exact, "t = {t}: {x} vs {exact}");
+        }
+    }
 
-    t_target = 100.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    print!("d^2x/dt^2 = -{}(dx/dt)^2:\n", a);
-    let d2xs = [|x1s: [f64; 1], _xs: [f64; 1], _t: f64| -> f64 { -a * x1s[0] * x1s[0] }];
-    t_target = 1.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 10.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 100.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 1_000.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 10_000.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 100_000.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
-
-    t_target = 1_000_000.0;
-    let cond = |_x1s: [f64; 1], _xs: [f64; 1], t: f64| -> bool { t < t_target };
-    print_distance_travelled(t_target, d2xs, x1s, xs, cond, err);
+    #[test]
+    fn quadratic_drag_matches_closed_form() {
+        for t in [1.0, 10.0, 100.0, 1e3] {
+            let exact = (1.0 + A * V0 * t).ln() / A;
+            let (x, _) = distance_travelled(|v| -A * v * v, t, 1e-5).unwrap();
+            assert!((x - exact).abs() < 2e-5 * exact, "t = {t}: {x} vs {exact}");
+        }
+    }
 }

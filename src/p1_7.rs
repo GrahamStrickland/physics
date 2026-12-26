@@ -1,36 +1,49 @@
-use crate::euler::euler_2d_ivp;
+use std::f64::consts::PI;
+
+use crate::euler::{State, converge, euler_until};
 use crate::utils::print_heading;
 
+const G: f64 = 9.8; // gravitational acceleration (m/s^2)
+
+/// Time (s) for the swinging mass to reach radius `r_target` (m), and the step used.
+fn time_to_radius(r_target: f64, rel_tol: f64) -> Option<(f64, f64)> {
+    let accel = |&[r, theta]: &[f64; 2], &[dr, dtheta]: &[f64; 2], _t: f64| {
+        [
+            (r * dtheta * dtheta - G * (1.0 - theta.cos())) / 2.0,
+            (-2.0 * dr * dtheta - G * theta.sin()) / r,
+        ]
+    };
+    let start = State {
+        t: 0.0,
+        x: [1.0, PI / 18.0],
+        v: [0.0, 0.0],
+    };
+
+    converge(0.1, rel_tol, |eps| {
+        euler_until(accel, start, |s| r_target - s.x[0], 1_000.0, eps)
+    })
+}
+
 pub fn p1_7() {
-    let g = 9.8; // Earth's gravitational constant (m/s^2)
-    let r_target = 2.0; // target radius (m)
-    let err = 0.0001; // acceptable relative error
+    print_heading("Problem 1.7");
 
-    let mut eps = 0.1; // small time interval
-    let mut t1; // first approximation to t
-    let mut t2: f64 = 0.0; // second approximation to t
-    let d2xs: [&dyn Fn([f64; 2], [f64; 2], f64) -> f64; 2] = [
-        &|x1s, xs, _t| (xs[0] * x1s[1] * x1s[1] - g * (1.0 - xs[1].cos())) / 2.0, // dr^2 / dt^2
-        &|x1s, xs, _t| (-2.0 * x1s[0] * x1s[1] - g * xs[1].sin()) / xs[0],        // dtheta^2 / dt^2
-    ];
-    let x1s = [0.0, 0.0]; // initial velocitires -- r (m/s) and dtheta / dt (radians/s)
-    let xs = [1.0, std::f64::consts::PI / 18.0]; // initial radius r (m) and angle theta (radians)
-    let cond = |_x1s: [f64; 2], xs: [f64; 2], _t: f64| -> bool { xs[0] < r_target };
-
-    print_heading(String::from("Problem 1.7"));
-
-    loop {
-        eps *= 0.5;
-        t1 = t2;
-        let res = euler_2d_ivp(d2xs, x1s, xs, cond, eps);
-        t2 = res.1;
-        if (t2 - t1).abs() / t2.abs() <= err {
-            break;
+    let r_target = 2.0;
+    match time_to_radius(r_target, 1e-4) {
+        Some((t, eps)) => {
+            println!("Time taken to reach a length of {r_target} m: {t:.6} s, epsilon = {eps} s")
         }
+        None => println!("Length of {r_target} m not reached"),
     }
+}
 
-    println!(
-        "Time taken to reach a length of {} m: {} s, epsilon = {} s",
-        r_target, t2, eps
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn step_size_independent() {
+        let (coarse, _) = time_to_radius(2.0, 1e-4).unwrap();
+        let (fine, _) = time_to_radius(2.0, 1e-6).unwrap();
+        assert!((coarse - fine).abs() < 2e-4 * fine, "{coarse} vs {fine}");
+    }
 }
