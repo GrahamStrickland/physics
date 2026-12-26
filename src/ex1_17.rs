@@ -14,7 +14,7 @@ pub fn ex1_17() {
         [|_theta1s: [f64; 1], thetas: [f64; 1], _t: f64| -> f64 { -g * thetas[0].sin() / l }];
     let theta1s = [0.0];
     let thetas = [std::f64::consts::PI / 2.0];
-    let cond = |_theta1s: [f64; 1], thetas: [f64; 1], _t: f64| thetas[0] > theta_target;
+    let cond = |_theta1s: [f64; 1], thetas: [f64; 1], _t: f64| -> bool { thetas[0] > theta_target };
 
     print_heading(String::from("Exercise 1.17"));
 
@@ -30,7 +30,7 @@ pub fn ex1_17() {
     }
 
     println!(
-        "Time taken for pendulum to reach vertical at {} radians: {} s, epsilon = {} s\n",
+        "Time taken for pendulum to reach vertical at {} radians: {} s, epsilon = {} s",
         theta_target, t2, eps
     );
 }
