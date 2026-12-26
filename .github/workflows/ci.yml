@@ -1,0 +1,24 @@
+name: Build and Test Rust Physics Library
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    
+    - name: Build
+      working-directory: rs
+      run: cargo build --verbose
+      
+    - name: Run tests
+      working-directory: rs
+      run: cargo test --verbose
